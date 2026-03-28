@@ -42,8 +42,15 @@ struct TeleprompterOverlay: View {
                         withAnimation(.easeInOut(duration: 0.3)) {
                             // 计算当前匹配的文字实际上位于第几行
                             let line = getLineNumber(forPureIndex: newIndex)
+                            
+                            // 补偿语音识别的天然延迟（约慢 1 行）：
+                            // 让 ScrollView 提前往下寻找目标点（相当于把整个文本提早往上拉），
+                            // 保证没读到的下一行始终稳稳停在屏幕中上方的绝佳视野区。
+                            let lookAheadOffset = 1
+                            let targetLine = line + lookAheadOffset
+                            
                             // 利用在底层埋好的透明占位块进行丝滑的按行滚动
-                            proxy.scrollTo("line_\(line)", anchor: .center)
+                            proxy.scrollTo("line_\(targetLine)", anchor: .center)
                         }
                     }
                 }
