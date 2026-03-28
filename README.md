@@ -29,20 +29,20 @@
 
 ```mermaid
 graph TD
-    A(["User Speech 🎤"]) -->|"AVAudioNodeBus"| B["Audio Buffer Data"]
-    B -->|"Install Tap"| C("SFSpeechRecognizer 🧠")
-    C -->|"Partial/Final Result"| D{"Sliding Window Matcher 🔍"}
+    A(["User Speech 🎤"]) -->|AVAudioNodeBus| B["Audio Buffer Data"]
+    B -->|Install Tap| C("SFSpeechRecognizer 🧠")
+    C -->|Partial/Final Result| D{"Sliding Window Matcher 🔍"}
     
-    D -->|"Recognized 错字/漏字?"| E["+8 Fault Tolerance Jump"]
+    D -->|Recognized 错字/漏字?| E["+8 Fault Tolerance Jump"]
     E --> F(("Updated Match Index"))
-    D -->|"Perfect Match"| F
+    D -->|Perfect Match| F
     
-    F -->|"Data Binding @Published"| G["SwiftUI View Update"]
+    F -->|Data Binding @Published| G["SwiftUI View Update"]
     
     G --> H["Character Level Highlight 🟢"]
     G --> I["Line Position Estimator 📏"]
     
-    I -->|"Line + 1 Look-ahead Offset"| J["ScrollView Proxy ScrollTo"]
+    I -->|Line + 1 Look-ahead Offset| J["ScrollView Proxy ScrollTo"]
     J --> K(["Teleprompter Overlay 📱"])
     
     %% Colors
