@@ -24,6 +24,9 @@ class SpeechRecognitionManager: ObservableObject {
     nonisolated(unsafe) private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     
+    /// 是否应该保持监听（用于防止在延时重启过程中被彻底停止）
+    private var shouldBeListening: Bool = false
+    
     /// 口播稿内容（去除标点后的纯文字）
     private var scriptCharacters: [Character] = []
     /// 原始口播稿
@@ -84,12 +87,15 @@ class SpeechRecognitionManager: ObservableObject {
         // Stop any existing task
         stopListening()
         
+        shouldBeListening = true
+        
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = false
         
+        // 降低设备端优先，允许使用服务器获取更稳定的中文识别和更少的异常断联
         if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = true
+            request.requiresOnDeviceRecognition = false // 故意设为 false
         }
         
         recognitionRequest = request
@@ -108,7 +114,7 @@ class SpeechRecognitionManager: ObservableObject {
                 }
                 
                 if hasError || isFinal {
-                    if self.isListening {
+                    if self.isListening && self.shouldBeListening {
                         self.restartRecognition()
                     }
                 }
@@ -120,6 +126,7 @@ class SpeechRecognitionManager: ObservableObject {
     }
     
     func stopListening() {
+        shouldBeListening = false
         recognitionTask?.cancel()
         recognitionTask = nil
         recognitionRequest?.endAudio()
@@ -137,16 +144,22 @@ class SpeechRecognitionManager: ObservableObject {
     // MARK: - Restart
     
     private func restartRecognition() {
+        guard shouldBeListening else { return }
         let savedIndex = currentMatchIndex
         
+        // 这里只是内部重启，不是用户主动停止，所以要手动还原 shouldBeListening
         stopListening()
+        shouldBeListening = true
         
         currentMatchIndex = savedIndex
         lastRecognizedLength = 0
         
         Task { @MainActor [weak self] in
+            guard let self = self else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
-            self?.startListening()
+            if self.shouldBeListening {
+                self.startListening()
+            }
         }
     }
     
@@ -157,6 +170,11 @@ class SpeechRecognitionManager: ObservableObject {
         let recognizedChars = recognizedFullText.filter { char in
             !char.isPunctuation && !char.isWhitespace && !char.isNewline &&
             !isChinesePunctuation(char)
+        }
+        
+        // 防止由于苹果识别引擎撤回或缩短识别文本导致的游标越界错误
+        if lastRecognizedLength > recognizedChars.count {
+            lastRecognizedLength = max(0, recognizedChars.count - 1)
         }
         
         let newChars = String(recognizedChars.dropFirst(lastRecognizedLength))
@@ -193,7 +211,7 @@ class SpeechRecognitionManager: ObservableObject {
     
     // MARK: - Helpers
     
-    private func isChinesePunctuation(_ char: Character) -> Bool {
+    nonisolated func isChinesePunctuation(_ char: Character) -> Bool {
         let punctuations: Set<Character> = [
             "，", "。", "！", "？", "、", "；", "：",
             "\u{201c}", "\u{201d}", "\u{2018}", "\u{2019}",
