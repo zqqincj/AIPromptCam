@@ -1,0 +1,52 @@
+name: PromptCam
+options:
+  xcodeVersion: "26.0"
+  deploymentTarget:
+    iOS: "16.0"
+  bundleIdPrefix: com.marstech.promptcam
+  defaultConfig: Release
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: 1
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+
+targets:
+  PromptCam:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: PromptCam
+    info:
+      path: PromptCam/Resources/Info.plist
+      properties:
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSupportsIndirectInputEvents: true
+        CFBundleDisplayName: 提词器
+        CFBundleName: PromptCam
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        NSCameraUsageDescription: "PromptCam需要使用摄像头来录制视频"
+        NSMicrophoneUsageDescription: "PromptCam需要使用麦克风来录制视频音频和语音识别"
+        NSSpeechRecognitionUsageDescription: "PromptCam需要语音识别来实现AI跟随语速功能"
+        NSPhotoLibraryAddUsageDescription: "PromptCam需要保存录制的视频到您的相册"
+    settings:
+      base:
+        INFOPLIST_FILE: PromptCam/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        PRODUCT_BUNDLE_IDENTIFIER: com.marstech.promptcam
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        SUPPORTS_MACCATALYST: false
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_STRICT_CONCURRENCY: minimal

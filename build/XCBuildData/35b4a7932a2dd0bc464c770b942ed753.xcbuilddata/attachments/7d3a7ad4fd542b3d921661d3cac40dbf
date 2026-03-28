@@ -1,0 +1,111 @@
+{
+  "" : {
+    "const-values" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary.swiftconstvalues",
+    "dependencies" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary.d",
+    "diagnostics" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary.dia",
+    "emit-module-dependencies" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary-emit-module.dia",
+    "pch" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCam-primary.swiftdeps"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/App/ContentView.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ContentView.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ContentView.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ContentView.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/App/PromptCamApp.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCamApp.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCamApp.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/PromptCamApp.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Extensions/Color+Theme.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Color+Theme.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Color+Theme.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Color+Theme.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Models/AppSettings.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/AppSettings.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/AppSettings.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/AppSettings.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Models/RecordingState.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingState.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingState.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingState.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Models/Script.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Script.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Script.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/Script.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Services/StorageService.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/StorageService.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/StorageService.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/StorageService.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/ViewModels/CameraManager.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraManager.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraManager.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraManager.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/ViewModels/HomeViewModel.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeViewModel.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeViewModel.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeViewModel.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/ViewModels/RecordingViewModel.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingViewModel.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingViewModel.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingViewModel.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/ViewModels/SpeechRecognitionManager.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SpeechRecognitionManager.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SpeechRecognitionManager.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SpeechRecognitionManager.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Components/GradientCard.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GradientCard.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GradientCard.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GradientCard.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Home/HomeView.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeView.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeView.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/HomeView.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Home/ScriptEditorView.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ScriptEditorView.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ScriptEditorView.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/ScriptEditorView.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Recording/CameraPreviewView.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraPreviewView.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraPreviewView.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/CameraPreviewView.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Recording/RecordingControls.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingControls.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingControls.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingControls.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Recording/RecordingView.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingView.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingView.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/RecordingView.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Recording/SettingsPanel.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SettingsPanel.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SettingsPanel.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/SettingsPanel.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/PromptCam/Views/Recording/TeleprompterOverlay.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/TeleprompterOverlay.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/TeleprompterOverlay.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/TeleprompterOverlay.o"
+  },
+  "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "index-unit-output-path" : "/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "llvm-bc" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/wuxiangxing/MarsTech/myProjects/foundation/Swift/PromptCam_claude/build/PromptCam.build/Release-iphonesimulator/PromptCam.build/Objects-normal/arm64/GeneratedAssetSymbols.o"
+  }
+}
