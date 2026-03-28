@@ -40,10 +40,10 @@ struct TeleprompterOverlay: View {
                     }
                     .onChange(of: speechManager.currentMatchIndex) { newIndex in
                         withAnimation(.easeInOut(duration: 0.3)) {
-                            // Scroll to the current reading segment
-                            if let targetSegment = scriptSegments.last(where: { $0.id <= newIndex }) {
-                                proxy.scrollTo("segment_\(targetSegment.id)", anchor: .center)
-                            }
+                            // 计算当前匹配的文字实际上位于第几行
+                            let line = getLineNumber(forPureIndex: newIndex)
+                            // 利用在底层埋好的透明占位块进行丝滑的按行滚动
+                            proxy.scrollTo("line_\(line)", anchor: .center)
                         }
                     }
                 }
@@ -97,55 +97,62 @@ struct TeleprompterOverlay: View {
         }
     }
     
-    // MARK: - Script Text View with Segment-level Highlighting
+    // MARK: - Script Text View with Character-level Highlighting
     
-    private var scriptSegments: [(id: Int, text: String)] {
-        var segments: [(id: Int, text: String)] = []
-        var currentText = ""
+    private var scriptTextView: some View {
+        // ZStack 用于铺设看不见的行锚点，实现与 Text 组件的完美换行滚动映射
+        ZStack(alignment: .topLeading) {
+            
+            // 底层：透明锚点，高度模拟真实的行高
+            let totalLines = getLineNumber(forPureIndex: script.content.count) + 5
+            VStack(spacing: 0) {
+                ForEach(0..<totalLines, id: \.self) { line in
+                    Color.clear
+                        // UIFont lineHeight 一般是 fontSize 的 1.2 倍，加上 lineSpacing=8
+                        .frame(width: 10, height: settings.fontSize * 1.2 + 8)
+                        .id("line_\(line)")
+                }
+            }
+            
+            // 表层：原封不动的完美换行文字
+            let chars = Array(script.content)
+            WrappingHStack(chars: chars, fontSize: settings.fontSize, textColor: settings.textColor, speechManager: speechManager, scriptText: script.content)
+        }
+    }
+    
+    // 核心算法：通过预估字体排版宽度，推算出目前念到的字在第几行
+    private func getLineNumber(forPureIndex pureIndex: Int) -> Int {
+        let availableWidth = max(50, overlaySize.width - 32)
+        var line = 0
+        var currentLineWidth: CGFloat = 0
         var currentPureCount = 0
-        var segmentStartId = 0
         
         for char in script.content {
-            currentText.append(char)
+            if currentPureCount >= pureIndex {
+                break
+            }
+            
             let isPure = !char.isPunctuation && !char.isWhitespace && !char.isNewline && !speechManager.isChinesePunctuation(char)
             if isPure {
                 currentPureCount += 1
             }
             
-            if char == "。" || char == "！" || char == "？" || char == "\n" {
-                if !currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    segments.append((id: segmentStartId, text: currentText))
-                } else if !currentText.isEmpty && !segments.isEmpty {
-                    let lastIndex = segments.count - 1
-                    segments[lastIndex].text.append(currentText)
-                }
-                segmentStartId += currentPureCount
-                currentPureCount = 0
-                currentText = ""
+            if char == "\n" {
+                line += 1
+                currentLineWidth = 0
+                continue
+            }
+            
+            // 英文数字较窄，中文较宽
+            let charWidth = char.isASCII ? (settings.fontSize * 0.5) : settings.fontSize
+            if currentLineWidth + charWidth > availableWidth {
+                line += 1
+                currentLineWidth = charWidth
+            } else {
+                currentLineWidth += charWidth
             }
         }
-        
-        if !currentText.isEmpty {
-            segments.append((id: segmentStartId, text: currentText))
-        }
-        
-        return segments
-    }
-    
-    private var scriptTextView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(scriptSegments, id: \.id) { segment in
-                WrappingHStack(
-                    chars: Array(segment.text),
-                    fontSize: settings.fontSize,
-                    textColor: settings.textColor,
-                    speechManager: speechManager,
-                    baseIndex: segment.id
-                )
-                .id("segment_\(segment.id)")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        return line
     }
     
     // MARK: - Gestures
@@ -192,7 +199,7 @@ struct WrappingHStack: View {
     let fontSize: Double
     let textColor: Color
     @ObservedObject var speechManager: SpeechRecognitionManager
-    let baseIndex: Int
+    let scriptText: String
     
     var body: some View {
         // Use Text with AttributedString for efficient rendering
@@ -204,21 +211,13 @@ struct WrappingHStack: View {
     
     private var attributedContent: AttributedString {
         var result = AttributedString()
-        var pureCountInSegment = 0
         
-        for (_, char) in chars.enumerated() {
+        for (index, char) in chars.enumerated() {
             var charStr = AttributedString(String(char))
             
-            let isPure = !char.isPunctuation && !char.isWhitespace && !char.isNewline && !speechManager.isChinesePunctuation(char)
-            if isPure {
-                pureCountInSegment += 1
-            }
-            
-            if (baseIndex + pureCountInSegment) <= speechManager.currentMatchIndex {
-                // Already read — highlight color
+            if speechManager.isCharacterRead(at: index) {
                 charStr.foregroundColor = Color.highlightGreen
             } else {
-                // Not yet read — normal color
                 charStr.foregroundColor = textColor
             }
             
