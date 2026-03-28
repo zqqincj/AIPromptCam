@@ -6,6 +6,7 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     @Published var isSessionRunning = false
     @Published var cameraPosition: CameraPosition = .front
     @Published var isMirrored = false
+    @Published var permissionGranted = false
     
     let session = AVCaptureSession()
     private var videoDeviceInput: AVCaptureDeviceInput?
@@ -15,15 +16,53 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     private var currentRecordingURL: URL?
     var onRecordingFinished: (@Sendable (URL?, Error?) -> Void)?
     
-    // MARK: - Setup
+    // MARK: - Permissions
     
-    func configure() {
-        sessionQueue.async { [weak self] in
-            self?.setupSession()
+    func requestPermissions() {
+        AVCaptureDevice.requestAccess(for: .video) { [weak self] videoGranted in
+            guard videoGranted else {
+                print("Camera permission denied")
+                return
+            }
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] audioGranted in
+                guard audioGranted else {
+                    print("Microphone permission denied")
+                    return
+                }
+                Task { @MainActor [weak self] in
+                    self?.permissionGranted = true
+                }
+                self?.setupAudioSession()
+                self?.setupSession()
+            }
         }
     }
     
+    // MARK: - Audio Session
+    
+    private func setupAudioSession() {
+        do {
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            try audioSession.setActive(true)
+        } catch {
+            print("Failed to configure audio session: \(error)")
+        }
+    }
+    
+    // MARK: - Setup
+    
+    func configure() {
+        requestPermissions()
+    }
+    
     private func setupSession() {
+        sessionQueue.async { [weak self] in
+            self?.configureSession()
+        }
+    }
+    
+    private func configureSession() {
         session.beginConfiguration()
         session.sessionPreset = .high
         
@@ -135,6 +174,9 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     
     func startRecording() {
         guard !movieOutput.isRecording else { return }
+        
+        // Ensure audio session is configured for recording
+        setupAudioSession()
         
         let tempDir = FileManager.default.temporaryDirectory
         let fileName = "promptcam_\(Date().timeIntervalSince1970).mov"

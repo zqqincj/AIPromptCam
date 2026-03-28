@@ -86,6 +86,11 @@ class SpeechRecognitionManager: ObservableObject {
         stopListening()
         
         do {
+            // Configure audio session for recording
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+            
             try startRecognitionPipeline(recognizer: recognizer)
             isListening = true
         } catch {
