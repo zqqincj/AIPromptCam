@@ -96,7 +96,7 @@ struct HomeView: View {
     private var featureCards: some View {
         HStack(spacing: 12) {
             // Main card: 拍摄提词
-            GradientCard(gradient: .cardGradient1) {
+            GradientCard(gradient: Color.cardGradient1) {
                 VStack(spacing: 12) {
                     Image(systemName: "text.viewfinder")
                         .font(.system(size: 36))
@@ -121,7 +121,7 @@ struct HomeView: View {
             
             // Side cards
             VStack(spacing: 12) {
-                GradientCard(gradient: .cardGradient2) {
+                GradientCard(gradient: Color.cardGradient2) {
                     HStack(spacing: 8) {
                         Image(systemName: "text.bubble")
                             .font(.system(size: 22))
@@ -141,7 +141,7 @@ struct HomeView: View {
                     .frame(height: 84)
                 }
                 
-                GradientCard(gradient: .cardGradient2) {
+                GradientCard(gradient: Color.cardGradient2) {
                     HStack(spacing: 8) {
                         Image(systemName: "doc.text")
                             .font(.system(size: 22))

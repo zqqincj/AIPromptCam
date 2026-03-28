@@ -2,7 +2,7 @@ import AVFoundation
 import Photos
 import SwiftUI
 
-class CameraManager: NSObject, ObservableObject {
+class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     @Published var isSessionRunning = false
     @Published var cameraPosition: CameraPosition = .front
     @Published var isMirrored = false
@@ -13,7 +13,7 @@ class CameraManager: NSObject, ObservableObject {
     private let sessionQueue = DispatchQueue(label: "com.promptcam.camera.session")
     
     private var currentRecordingURL: URL?
-    var onRecordingFinished: ((URL?, Error?) -> Void)?
+    var onRecordingFinished: (@Sendable (URL?, Error?) -> Void)?
     
     // MARK: - Setup
     
@@ -72,8 +72,8 @@ class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self = self, !self.session.isRunning else { return }
             self.session.startRunning()
-            DispatchQueue.main.async {
-                self.isSessionRunning = true
+            Task { @MainActor [weak self] in
+                self?.isSessionRunning = true
             }
         }
     }
@@ -82,8 +82,8 @@ class CameraManager: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self = self, self.session.isRunning else { return }
             self.session.stopRunning()
-            DispatchQueue.main.async {
-                self.isSessionRunning = false
+            Task { @MainActor [weak self] in
+                self?.isSessionRunning = false
             }
         }
     }
@@ -122,8 +122,8 @@ class CameraManager: NSObject, ObservableObject {
                 
                 self.session.commitConfiguration()
                 
-                DispatchQueue.main.async {
-                    self.cameraPosition = newPosition
+                Task { @MainActor [weak self] in
+                    self?.cameraPosition = newPosition
                 }
             } catch {
                 print("Failed to switch camera: \(error)")
@@ -142,7 +142,8 @@ class CameraManager: NSObject, ObservableObject {
         currentRecordingURL = outputURL
         
         sessionQueue.async { [weak self] in
-            self?.movieOutput.startRecording(to: outputURL, recordingDelegate: self!)
+            guard let self = self else { return }
+            self.movieOutput.startRecording(to: outputURL, recordingDelegate: self)
         }
     }
     
@@ -151,7 +152,7 @@ class CameraManager: NSObject, ObservableObject {
         movieOutput.stopRecording()
     }
     
-    func saveToPhotoLibrary(url: URL, completion: @escaping (Bool, Error?) -> Void) {
+    func saveToPhotoLibrary(url: URL, completion: @escaping @Sendable (Bool, Error?) -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
             guard status == .authorized else {
                 completion(false, NSError(domain: "PromptCam", code: -1, userInfo: [NSLocalizedDescriptionKey: "没有相册访问权限"]))
@@ -161,9 +162,7 @@ class CameraManager: NSObject, ObservableObject {
             PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
             } completionHandler: { success, error in
-                DispatchQueue.main.async {
-                    completion(success, error)
-                }
+                completion(success, error)
             }
         }
     }
@@ -171,10 +170,7 @@ class CameraManager: NSObject, ObservableObject {
     // MARK: - Helpers
     
     private func videoDevice(for position: CameraPosition) -> AVCaptureDevice? {
-        let avPosition: AVCaptureDevice.Position = position == .front ? .front : .back
-        
-        // Prefer dual/wide camera for back, true depth for front
-        if avPosition == .back {
+        if position == .back {
             return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
         } else {
             return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
@@ -186,8 +182,6 @@ class CameraManager: NSObject, ObservableObject {
 
 extension CameraManager: AVCaptureFileOutputRecordingDelegate {
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
-        DispatchQueue.main.async { [weak self] in
-            self?.onRecordingFinished?(outputFileURL, error)
-        }
+        onRecordingFinished?(outputFileURL, error)
     }
 }

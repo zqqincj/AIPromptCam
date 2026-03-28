@@ -7,7 +7,7 @@ struct GradientCard<Content: View>: View {
     let content: Content
     
     init(
-        gradient: LinearGradient = .cardGradient1,
+        gradient: LinearGradient = Color.cardGradient1,
         cornerRadius: CGFloat = 16,
         @ViewBuilder content: () -> Content
     ) {

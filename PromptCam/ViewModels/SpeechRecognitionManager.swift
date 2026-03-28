@@ -2,6 +2,7 @@ import Speech
 import AVFoundation
 
 /// 管理语音识别和口播稿文字匹配
+@MainActor
 class SpeechRecognitionManager: ObservableObject {
     // MARK: - Published State
     
@@ -39,9 +40,9 @@ class SpeechRecognitionManager: ObservableObject {
     
     // MARK: - Authorization
     
-    func checkAuthorization() {
-        SFSpeechRecognizer.requestAuthorization { [weak self] status in
-            DispatchQueue.main.async {
+    nonisolated func checkAuthorization() {
+        SFSpeechRecognizer.requestAuthorization { status in
+            Task { @MainActor [weak self] in
                 self?.authorizationStatus = status
             }
         }
@@ -123,20 +124,22 @@ class SpeechRecognitionManager: ObservableObject {
         recognitionRequest = request
         
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            guard let self = self else { return }
+            let isFinal = result?.isFinal ?? false
+            let text = result?.bestTranscription.formattedString
+            let hasError = error != nil
             
-            if let result = result {
-                let text = result.bestTranscription.formattedString
-                DispatchQueue.main.async {
+            Task { @MainActor [weak self] in
+                guard let self = self else { return }
+                
+                if let text = text {
                     self.recognizedText = text
                     self.matchTextToScript(recognizedFullText: text)
                 }
-            }
-            
-            if error != nil || (result?.isFinal ?? false) {
-                // Restart if needed (Apple limits recognition to ~1 minute)
-                if self.isListening {
-                    self.restartRecognition()
+                
+                if hasError || isFinal {
+                    if self.isListening {
+                        self.restartRecognition()
+                    }
                 }
             }
         }
@@ -145,7 +148,7 @@ class SpeechRecognitionManager: ObservableObject {
         let inputNode = audioEngine.inputNode
         let recordingFormat = inputNode.outputFormat(forBus: 0)
         
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { buffer, _ in
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [request] buffer, _ in
             request.append(buffer)
         }
         
@@ -156,7 +159,6 @@ class SpeechRecognitionManager: ObservableObject {
     private func restartRecognition() {
         // Save current state
         let savedIndex = currentMatchIndex
-        let savedLength = lastRecognizedLength
         
         stopListening()
         
@@ -165,7 +167,8 @@ class SpeechRecognitionManager: ObservableObject {
         lastRecognizedLength = 0 // Reset since new session
         
         // Small delay before restart
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
             self?.startListening()
         }
     }

@@ -81,7 +81,7 @@ struct RecordingView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.hidden)
         }
-        .onChange(of: script.content) { _, newContent in
+        .onChange(of: script.content) { newContent in
             viewModel.speechManager.setScript(newContent)
         }
     }

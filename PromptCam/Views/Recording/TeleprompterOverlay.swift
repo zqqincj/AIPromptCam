@@ -38,7 +38,7 @@ struct TeleprompterOverlay: View {
                     .onAppear {
                         scrollProxy = proxy
                     }
-                    .onChange(of: speechManager.currentMatchIndex) { _, newIndex in
+                    .onChange(of: speechManager.currentMatchIndex) { newIndex in
                         withAnimation(.easeInOut(duration: 0.3)) {
                             // Scroll to the current reading position
                             proxy.scrollTo("char_\(max(0, newIndex - 5))", anchor: .center)
