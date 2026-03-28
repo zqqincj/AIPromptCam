@@ -193,8 +193,10 @@ class SpeechRecognitionManager: ObservableObject {
                 continue
             }
             
-            // 容错匹配：在前方窗口中查找（允许跳过最多2个字）
-            let lookAhead = min(matchIndex + 3, scriptCharacters.count)
+            // 容错匹配：在前方窗口中查找
+            // 为了防止在“活体检测？”等长词组被错误识别成“身份验证”时，由于距离超过3个字而被直接抛弃卡死。
+            // 我们允许最高跳跃 7 个字（+ 8）。这提供了一整句话甚至一个成语级别的完美跳过容错保护。
+            let lookAhead = min(matchIndex + 8, scriptCharacters.count)
             for i in (matchIndex + 1)..<lookAhead {
                 if char == scriptCharacters[i] {
                     matchIndex = i + 1
