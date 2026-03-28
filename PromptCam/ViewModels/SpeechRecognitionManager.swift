@@ -21,9 +21,8 @@ class SpeechRecognitionManager: ObservableObject {
     // MARK: - Private Properties
     
     private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
-    private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
+    nonisolated(unsafe) private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    private let audioEngine = AVAudioEngine()
     
     /// 口播稿内容（去除标点后的纯文字）
     private var scriptCharacters: [Character] = []
@@ -53,7 +52,6 @@ class SpeechRecognitionManager: ObservableObject {
     /// 设置口播稿内容
     func setScript(_ text: String) {
         scriptText = text
-        // 将口播稿拆分为字符数组（去除标点和空格，只保留有意义的文字）
         scriptCharacters = text.filter { char in
             !char.isPunctuation && !char.isWhitespace && !char.isNewline &&
             !isChinesePunctuation(char)
@@ -71,6 +69,7 @@ class SpeechRecognitionManager: ObservableObject {
     
     // MARK: - Start/Stop Recognition
     
+    /// 开始语音识别（使用外部音频源，不自己启动 AVAudioEngine）
     func startListening() {
         guard authorizationStatus == .authorized else {
             print("Speech recognition not authorized")
@@ -85,45 +84,12 @@ class SpeechRecognitionManager: ObservableObject {
         // Stop any existing task
         stopListening()
         
-        do {
-            // Configure audio session for recording
-            let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
-            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
-            
-            try startRecognitionPipeline(recognizer: recognizer)
-            isListening = true
-        } catch {
-            print("Failed to start recognition: \(error)")
-        }
-    }
-    
-    func stopListening() {
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
-        
-        if audioEngine.isRunning {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
-        }
-        
-        isListening = false
-    }
-    
-    // MARK: - Recognition Pipeline
-    
-    private func startRecognitionPipeline(recognizer: SFSpeechRecognizer) throws {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = false
         
-        // Use on-device recognition if available for lower latency
-        if #available(iOS 13, *) {
-            if recognizer.supportsOnDeviceRecognition {
-                request.requiresOnDeviceRecognition = true
-            }
+        if recognizer.supportsOnDeviceRecognition {
+            request.requiresOnDeviceRecognition = true
         }
         
         recognitionRequest = request
@@ -149,29 +115,35 @@ class SpeechRecognitionManager: ObservableObject {
             }
         }
         
-        // Configure audio engine
-        let inputNode = audioEngine.inputNode
-        let recordingFormat = inputNode.outputFormat(forBus: 0)
-        
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: recordingFormat) { [request] buffer, _ in
-            request.append(buffer)
-        }
-        
-        audioEngine.prepare()
-        try audioEngine.start()
+        isListening = true
+        print("[SpeechManager] Started listening")
     }
     
+    func stopListening() {
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        isListening = false
+    }
+    
+    /// 接收来自摄像头的音频数据（由 CameraManager 调用）
+    nonisolated func appendAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
+        // Convert CMSampleBuffer to PCMBuffer and append to recognition request
+        guard let request = recognitionRequest else { return }
+        request.appendAudioSampleBuffer(sampleBuffer)
+    }
+    
+    // MARK: - Restart
+    
     private func restartRecognition() {
-        // Save current state
         let savedIndex = currentMatchIndex
         
         stopListening()
         
-        // Restore state
         currentMatchIndex = savedIndex
-        lastRecognizedLength = 0 // Reset since new session
+        lastRecognizedLength = 0
         
-        // Small delay before restart
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
             self?.startListening()
@@ -182,19 +154,16 @@ class SpeechRecognitionManager: ObservableObject {
     
     /// 核心匹配算法：将语音识别结果与口播稿进行逐字匹配
     private func matchTextToScript(recognizedFullText: String) {
-        // 提取识别文字的纯字符（去除标点空格）
         let recognizedChars = recognizedFullText.filter { char in
             !char.isPunctuation && !char.isWhitespace && !char.isNewline &&
             !isChinesePunctuation(char)
         }
         
-        // 只处理新增的部分
         let newChars = String(recognizedChars.dropFirst(lastRecognizedLength))
         guard !newChars.isEmpty else { return }
         
         lastRecognizedLength = recognizedChars.count
         
-        // 尝试匹配新增的字符
         var matchIndex = currentMatchIndex
         
         for char in newChars {
@@ -235,9 +204,7 @@ class SpeechRecognitionManager: ObservableObject {
     }
     
     /// 计算口播稿中某个原始字符位置对应的匹配进度
-    /// 返回：该位置是否已被读过
     func isCharacterRead(at originalIndex: Int) -> Bool {
-        // 将原始索引转换为纯文字索引
         let prefix = String(scriptText.prefix(originalIndex + 1))
         let pureCount = prefix.filter { char in
             !char.isPunctuation && !char.isWhitespace && !char.isNewline &&

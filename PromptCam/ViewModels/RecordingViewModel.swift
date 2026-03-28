@@ -18,6 +18,11 @@ class RecordingViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     
     init() {
+        // Connect camera audio to speech recognition
+        cameraManager.onAudioBuffer = { [weak self] sampleBuffer in
+            self?.speechManager.appendAudioSampleBuffer(sampleBuffer)
+        }
+        
         cameraManager.onRecordingFinished = { [weak self] url, error in
             Task { @MainActor [weak self] in
                 if let url = url {
@@ -75,6 +80,12 @@ class RecordingViewModel: ObservableObject {
     }
     
     private func startRecording(settings: AppSettings) {
+        // Start speech recognition BEFORE camera recording
+        // so the request is ready to receive audio buffers
+        if settings.promptMode == .aiFollow {
+            speechManager.startListening()
+        }
+        
         cameraManager.startRecording()
         recordingStartTime = Date()
         recordingStatus = .recording(duration: 0)
@@ -86,11 +97,6 @@ class RecordingViewModel: ObservableObject {
                 let duration = Date().timeIntervalSince(startTime)
                 self.recordingStatus = .recording(duration: duration)
             }
-        }
-        
-        // Start speech recognition if AI follow mode
-        if settings.promptMode == .aiFollow {
-            speechManager.startListening()
         }
     }
     

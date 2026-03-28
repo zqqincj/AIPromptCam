@@ -11,10 +11,15 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     let session = AVCaptureSession()
     private var videoDeviceInput: AVCaptureDeviceInput?
     private let movieOutput = AVCaptureMovieFileOutput()
+    private let audioDataOutput = AVCaptureAudioDataOutput()
     private let sessionQueue = DispatchQueue(label: "com.promptcam.camera.session")
+    private let audioOutputQueue = DispatchQueue(label: "com.promptcam.audio.output")
     
     private var currentRecordingURL: URL?
     var onRecordingFinished: (@Sendable (URL?, Error?) -> Void)?
+    
+    /// 音频数据回调，供语音识别使用
+    var onAudioBuffer: ((CMSampleBuffer) -> Void)?
     
     // MARK: - Permissions
     
@@ -40,7 +45,7 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     
     // MARK: - Audio Session
     
-    private func setupAudioSession() {
+    func setupAudioSession() {
         do {
             let audioSession = AVAudioSession.sharedInstance()
             try audioSession.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
@@ -91,7 +96,7 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
             }
         }
         
-        // Movie output
+        // Movie output (for recording)
         if session.canAddOutput(movieOutput) {
             session.addOutput(movieOutput)
             
@@ -100,6 +105,12 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
                     connection.preferredVideoStabilizationMode = .auto
                 }
             }
+        }
+        
+        // Audio data output (for speech recognition — shares the same mic input)
+        audioDataOutput.setSampleBufferDelegate(self, queue: audioOutputQueue)
+        if session.canAddOutput(audioDataOutput) {
+            session.addOutput(audioDataOutput)
         }
         
         session.commitConfiguration()
@@ -141,18 +152,15 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
                 
                 self.session.beginConfiguration()
                 
-                // Remove existing video input
                 if let currentInput = self.videoDeviceInput {
                     self.session.removeInput(currentInput)
                 }
                 
-                // Add new input
                 if self.session.canAddInput(newInput) {
                     self.session.addInput(newInput)
                     self.videoDeviceInput = newInput
                 }
                 
-                // Update mirror for video connection
                 if let connection = self.movieOutput.connection(with: .video) {
                     if connection.isVideoMirroringSupported {
                         connection.isVideoMirrored = (newPosition == .front)
@@ -174,9 +182,6 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
     
     func startRecording() {
         guard !movieOutput.isRecording else { return }
-        
-        // Ensure audio session is configured for recording
-        setupAudioSession()
         
         let tempDir = FileManager.default.temporaryDirectory
         let fileName = "promptcam_\(Date().timeIntervalSince1970).mov"
@@ -225,5 +230,14 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
 extension CameraManager: AVCaptureFileOutputRecordingDelegate {
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         onRecordingFinished?(outputFileURL, error)
+    }
+}
+
+// MARK: - AVCaptureAudioDataOutputSampleBufferDelegate
+
+extension CameraManager: AVCaptureAudioDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        // Forward audio data to speech recognition
+        onAudioBuffer?(sampleBuffer)
     }
 }
