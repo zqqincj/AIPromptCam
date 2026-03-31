@@ -186,34 +186,51 @@ class SpeechRecognitionManager: ObservableObject {
             !isChinesePunctuation(char)
         }
         
-        // 防止由于苹果识别引擎撤回或缩短识别文本导致的游标越界错误
+        // 当识别引擎撤回/缩短文本时，重新同步长度，跳过本轮
+        // 避免已处理字符被重新匹配导致游标误跳
         if lastRecognizedLength > recognizedChars.count {
-            lastRecognizedLength = max(0, recognizedChars.count - 1)
+            lastRecognizedLength = recognizedChars.count
+            return
         }
         
-        let newChars = String(recognizedChars.dropFirst(lastRecognizedLength))
+        let newChars = Array(recognizedChars.dropFirst(lastRecognizedLength))
         guard !newChars.isEmpty else { return }
         
         lastRecognizedLength = recognizedChars.count
         
         var matchIndex = currentMatchIndex
         
-        for char in newChars {
+        for (idx, char) in newChars.enumerated() {
             guard matchIndex < scriptCharacters.count else { break }
             
-            // 直接匹配
+            // 直接匹配（当前期望位置完美命中）
             if char == scriptCharacters[matchIndex] {
                 matchIndex += 1
                 continue
             }
             
-            // 容错匹配：在前方窗口中查找
-            // 为了防止在“活体检测？”等长词组被错误识别成“身份验证”时，由于距离超过3个字而被直接抛弃卡死。
-            // 我们允许最高跳跃 7 个字（+ 8）。这提供了一整句话甚至一个成语级别的完美跳过容错保护。
+            // 容错匹配：在前方 +8 窗口中查找
             let lookAhead = min(matchIndex + 8, scriptCharacters.count)
             for i in (matchIndex + 1)..<lookAhead {
                 if char == scriptCharacters[i] {
-                    matchIndex = i + 1
+                    let jumpDistance = i - matchIndex
+                    
+                    if jumpDistance <= 2 {
+                        // 跳跃 1-2 个字：可能只是一个口误或漏字，允许单字匹配
+                        matchIndex = i + 1
+                    } else {
+                        // 跳跃 3+ 个字：需要后续字符连续匹配确认
+                        // 防止"的/是/了/在"等高频字在 +8 窗口内的巧合误跳
+                        let nextRecIdx = idx + 1
+                        let nextScriptIdx = i + 1
+                        if nextRecIdx < newChars.count &&
+                           nextScriptIdx < scriptCharacters.count &&
+                           newChars[nextRecIdx] == scriptCharacters[nextScriptIdx] {
+                            // 确认：后续字符也匹配，这是真正的语句跳跃
+                            matchIndex = i + 1
+                        }
+                        // else: 忽略这个巧合匹配，等待更确定的信号
+                    }
                     break
                 }
             }

@@ -48,7 +48,7 @@ struct TeleprompterOverlay: View {
                             let line = getLineNumber(forPureIndex: newIndex)
                             
                             // 补偿语音识别延迟：提前 3 行，快速口播时下一行始终在最佳视野区
-                            let lookAheadOffset = 1
+                            let lookAheadOffset = 0
                             let targetLine = line + lookAheadOffset
                             
                             proxy.scrollTo("line_\(targetLine)", anchor: .center)
