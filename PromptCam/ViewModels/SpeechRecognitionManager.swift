@@ -34,6 +34,9 @@ class SpeechRecognitionManager: ObservableObject {
     /// 上一次识别文本长度，用于算增量
     private var lastRecognizedLength: Int = 0
     
+    /// 预计算映射：originalIndex → 该位置处（含）已出现的纯文字数量，用于 O(1) isCharacterRead
+    private var pureCountAtIndex: [Int] = []
+    
     // MARK: - Initialization
     
     init() {
@@ -59,6 +62,17 @@ class SpeechRecognitionManager: ObservableObject {
             !char.isPunctuation && !char.isWhitespace && !char.isNewline &&
             !isChinesePunctuation(char)
         }.map { $0 }
+        
+        // 预计算 originalIndex → pureCount 映射表，将 isCharacterRead 从 O(n) 降至 O(1)
+        var count = 0
+        pureCountAtIndex = []
+        pureCountAtIndex.reserveCapacity(text.count)
+        for char in text {
+            let isPure = !char.isPunctuation && !char.isWhitespace && !char.isNewline && !isChinesePunctuation(char)
+            if isPure { count += 1 }
+            pureCountAtIndex.append(count)
+        }
+        
         currentMatchIndex = 0
         lastRecognizedLength = 0
     }
@@ -91,11 +105,11 @@ class SpeechRecognitionManager: ObservableObject {
         
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = false
         
-        // 降低设备端优先，允许使用服务器获取更稳定的中文识别和更少的异常断联
+        // 优先使用端侧识别：延迟 ~0.1-0.3s（云端需 ~0.5-1.5s）
+        // 对于"跟读速度"场景，实时性远比准确率重要
         if recognizer.supportsOnDeviceRecognition {
-            request.requiresOnDeviceRecognition = false // 故意设为 false
+            request.requiresOnDeviceRecognition = true
         }
         
         recognitionRequest = request
@@ -156,7 +170,7 @@ class SpeechRecognitionManager: ObservableObject {
         
         Task { @MainActor [weak self] in
             guard let self = self else { return }
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: 100_000_000) // 缩短重启空窗期
             if self.shouldBeListening {
                 self.startListening()
             }
@@ -223,14 +237,9 @@ class SpeechRecognitionManager: ObservableObject {
         return punctuations.contains(char)
     }
     
-    /// 计算口播稿中某个原始字符位置对应的匹配进度
+    /// 计算口播稿中某个原始字符位置对应的匹配进度（O(1) 查表）
     func isCharacterRead(at originalIndex: Int) -> Bool {
-        let prefix = String(scriptText.prefix(originalIndex + 1))
-        let pureCount = prefix.filter { char in
-            !char.isPunctuation && !char.isWhitespace && !char.isNewline &&
-            !isChinesePunctuation(char)
-        }.count
-        
-        return pureCount <= currentMatchIndex
+        guard originalIndex < pureCountAtIndex.count else { return false }
+        return pureCountAtIndex[originalIndex] <= currentMatchIndex
     }
 }

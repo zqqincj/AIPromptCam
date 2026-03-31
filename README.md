@@ -1,73 +1,120 @@
 # AIPromptCam 🎙️📹
 
-**AIPromptCam** 是一款为内容创作者量身定制的 iOS “智能语音跟读”提词器相机应用。它彻底抛弃了传统提词器死板的“固定速度机械滚动”和“遥控器翻页”，通过引入苹果端侧/云端混合驱动的 AI 语音识别引擎，实现了真正的 **“人车合一”：你说到哪，它就绿到哪，并丝滑地为你自动上拉画面**。
+**一款 iOS 智能语音跟读提词器相机 App** — 用户对着镜头口播时，AI 实时识别语音进度，提词器自动高亮已读文字并丝滑滚动，同时录制带声源的高清视频。
+
+> **Design Objective:** Give creators back the freedom to be expressive. Leave the scrolling to the AI.
 
 ---
 
-## ✨ 核心亮点 (Key Features)
+## ✨ 核心定位与痛点
 
-- 🧠 **AI 语音实时追踪 (Smart Speech Tracking)** 
-  通过 `AVAudioEngine` 实时监听你的口播进度。不再需要你刻意配合冷冰冰的提词器语速，而是**让提词器来配合你**。你快它就快，你停顿思考它绝不乱跑。
-  
-- 📜 **丝滑按行自动滚动 (Seamless Line-by-Line Auto-Scroll)**
-  抛弃了破坏文本段落的“翻页式”跳顿。我在不改变原来任何中文排版的基础上，于底层埋设了**动态高度隐形锚点 (Dynamic Invisible Anchors)**。视觉效果宛如流水般，精确捕捉你眼球的下一行并顺滑送达平视区。
-
-- 🛡️ **高抗干扰容错算法 (Resilient Sliding Window)**
-  就算你偶尔嘴瓢、跳词、或者引擎因为口音出现 4-6 个字的误听（例如把“声纹验证”听成“身份验证”），系统特制的 `+8 滑动容错侦测雷达` 也能让你在读对下一个词汇的瞬间**跨越杂音，极速吸附纠正**，告别死锁卡顿。
-
-- ⏱ **前瞻视图补偿 (Look-ahead Offset)**
-  原生解决语音计算 API 大约 0.5 秒的“软延迟”。提词器会“聪明”地提前替你把将要宣读的下一行托举至屏幕最中央的最佳视野范围。
-
-- 🎥 **提词与视频双轨录制 并行不悖**
-  解决 `AVCaptureSession` (视频采集) 与 `SFSpeechRecognizer` (语音识别录音) 之间的底层音频抢占冲突。你不仅可以丝滑看词，还能同步录制导出高清带声源的 MP4 口播成品。
+| 传统提词器的问题 | AIPromptCam 的解法 |
+|---|---|
+| 固定速度滚动，人被迫配合机器 | AI 语音识别驱动，**机器配合人** |
+| 翻页式跳顿，视觉割裂 | 按行平滑滚动 + 前瞻补偿 |
+| 说错字/口音就卡死 | +8 滑动窗口容错，自动跨越杂音 |
+| 提词和录像只能二选一 | 双路并行，边看词边录带声源 MP4 |
 
 ---
 
-## 🏗️ 架构流程图 (Architecture Diagram)
-
-整个 AI 跟读与滚动引擎的工作链路如下：
+## 🏗️ 技术架构
 
 ```mermaid
 graph TD
-    A(["User Speech 🎤"]) -->|AVAudioNodeBus| B["Audio Buffer Data"]
-    B -->|Install Tap| C("SFSpeechRecognizer 🧠")
-    C -->|Partial/Final Result| D{"Sliding Window Matcher 🔍"}
+    A["🎤 用户口播"] -->|AVCaptureSession| B["音频 SampleBuffer"]
+    B -->|appendAudioSampleBuffer| C["SFSpeechRecognizer 🧠"]
+    B -->|同一路音频| D["AVCaptureMovieFileOutput 🎬"]
     
-    D -->|Recognized 错字/漏字?| E["+8 Fault Tolerance Jump"]
-    E --> F(("Updated Match Index"))
-    D -->|Perfect Match| F
+    C -->|Partial/Final Result| E["滑动窗口匹配算法"]
+    E -->|"容错 +8 跳跃"| F["currentMatchIndex @Published"]
     
-    F -->|Data Binding @Published| G["SwiftUI View Update"]
+    F --> G["逐字高亮 (AttributedString)"]
+    F --> H["行号推算 → ScrollViewProxy.scrollTo"]
+    H -->|"+1 行前瞻补偿"| I["📱 提词器覆层"]
     
-    G --> H["Character Level Highlight 🟢"]
-    G --> I["Line Position Estimator 📏"]
-    
-    I -->|Line + 1 Look-ahead Offset| J["ScrollView Proxy ScrollTo"]
-    J --> K(["Teleprompter Overlay 📱"])
-    
-    %% Colors
-    classDef ai fill:#f9f,stroke:#333,stroke-width:2px;
-    classDef matcher fill:#bbf,stroke:#333,stroke-width:2px;
-    class C ai;
-    class D,I matcher;
+    D --> J["录制完成 → 保存到相册"]
+```
+
+### 关键技术点
+
+1. **音频共享**：`AVCaptureSession` 同时挂载 `MovieFileOutput`（录像）和 `AudioDataOutput`（语音识别），通过 `onAudioBuffer` 回调将同一路麦克风音频转发给 `SFSpeechRecognizer`，解决了底层音频抢占冲突。
+
+2. **滑动窗口容错**（`SpeechRecognitionManager.swift`）：
+   - 逐字比对识别文本与原稿
+   - 遇到不匹配则在前方 **+8 字符窗口**内搜索
+   - 只前进不后退，避免回退抖动
+
+3. **按行平滑滚动**（`TeleprompterOverlay.swift`）：
+   - 底层铺设透明高度锚点 `line_N`，高度模拟真实行高
+   - 表层渲染真实文字（`WrappingHStack` + `AttributedString` 逐字染色）
+   - 通过 `ScrollViewProxy.scrollTo("line_N")` 实现不破坏排版的丝滑滚动
+
+4. **前瞻补偿**：目标行 = 当前行 + 1，抵消语音识别 ~0.5s 延迟，让下一行始终位于屏幕中央视野区。
+
+---
+
+## 📂 代码结构
+
+```
+PromptCam/
+├── App/
+│   ├── PromptCamApp.swift          # App 入口
+│   └── ContentView.swift           # 根视图路由
+├── Models/
+│   ├── Script.swift                # 口播稿数据模型（标题/内容/日期）
+│   ├── AppSettings.swift           # 用户设置（提词模式/字号/颜色/方向等）
+│   └── RecordingState.swift        # 录制状态枚举（idle/countdown/recording/paused）
+├── ViewModels/
+│   ├── CameraManager.swift         # 相机会话管理（录像/音频输出/前后翻转）
+│   ├── SpeechRecognitionManager.swift  # ⭐ 核心 AI 引擎（语音识别+滑动匹配）
+│   ├── RecordingViewModel.swift    # 录制流程编排（倒计时/录制/保存）
+│   └── HomeViewModel.swift         # 首页 VM
+├── Views/
+│   ├── Home/
+│   │   ├── HomeView.swift          # 台词列表首页
+│   │   └── ScriptEditorView.swift  # 台词编辑器
+│   ├── Recording/
+│   │   ├── RecordingView.swift     # 录制主界面
+│   │   ├── TeleprompterOverlay.swift   # ⭐ 提词器覆层（高亮+滚动+拖拽缩放）
+│   │   ├── CameraPreviewView.swift # 相机预览
+│   │   ├── RecordingControls.swift # 录制控制按钮
+│   │   └── SettingsPanel.swift     # 设置面板
+│   └── Components/
+│       └── GradientCard.swift      # 渐变卡片组件
+├── Services/
+│   └── StorageService.swift        # 本地持久化（台词存储）
+└── Resources/
+    └── Info.plist
 ```
 
 ---
 
-## 🛠 技术栈 (Tech Stack)
+## 🎯 用户功能清单
 
-- **Language:** Swift 6 
-- **UI Framework:** SwiftUI 
-- **Media Engine:** AVFoundation (`AVCaptureSession` / `AVAudioEngine`)
-- **AI Core:** Speech Framework (`SFSpeechRecognizer`)
+| 功能 | 说明 |
+|---|---|
+| 📝 台词管理 | 创建/编辑/删除口播稿，自动生成标题 |
+| 🧠 AI 跟读模式 | 语音实时匹配，已读文字变绿 |
+| 📜 匀速滚动模式 | 传统提词器体验，可调速 |
+| 🎥 视频录制 | 前/后相机切换，带倒计时，录完自动存相册 |
+| ⚙️ 丰富设置 | 字号、文字颜色、背景透明度、文字方向（竖屏/横屏旋转）、循环播放 |
+| ↕️ 自由交互 | 提词器面板可拖拽移动、缩放大小 |
+
+---
+
+## 🛠 技术栈
+
+- **Language:** Swift 6
+- **UI Framework:** SwiftUI
+- **Media Engine:** AVFoundation (`AVCaptureSession` / `AVCaptureMovieFileOutput` / `AVAudioSession`)
+- **AI Core:** Speech Framework (`SFSpeechRecognizer` / `SFSpeechAudioBufferRecognitionRequest`)
+- **Data Binding:** Combine
+- **Project Management:** XcodeGen (`project.yml`)
 - **Deployment Target:** iOS 16.0+
 
 ---
 
-## 📝 平滑按行滚动
+## 📝 技术文档
 
-👉 [`docs/Teleprompter_Scrolling_And_Recognition_Fixes.md`](docs/Teleprompter_Scrolling_And_Recognition_Fixes.md)
-
----
-
-> **Design Objective:** Give creators back the freedom to be expressive. Leave the scrolling to the AI.
+- 👉 [平滑按行滚动与语音识别修复记录](docs/Teleprompter_Scrolling_And_Recognition_Fixes.md)
+- 👉 [全链路延迟分析与速度优化方案](docs/Speed_Optimization_Full_Pipeline.md)

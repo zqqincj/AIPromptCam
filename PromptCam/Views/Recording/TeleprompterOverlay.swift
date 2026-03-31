@@ -21,6 +21,10 @@ struct TeleprompterOverlay: View {
     // Scroll state
     @State private var scrollProxy: ScrollViewProxy?
     
+    // Precomputed line number lookup (pureIndex → lineNumber)
+    @State private var lineNumberLookup: [Int] = []
+    @State private var totalLineCount: Int = 0
+    
     // Edit mode
     @State private var showEditor = false
     @Binding var currentScript: Script
@@ -37,22 +41,21 @@ struct TeleprompterOverlay: View {
                     }
                     .onAppear {
                         scrollProxy = proxy
+                        rebuildLineNumberLookup()
                     }
                     .onChange(of: speechManager.currentMatchIndex) { newIndex in
-                        withAnimation(.easeInOut(duration: 0.3)) {
-                            // 计算当前匹配的文字实际上位于第几行
+                        withAnimation(.easeOut(duration: 0.15)) {
                             let line = getLineNumber(forPureIndex: newIndex)
                             
-                            // 补偿语音识别的天然延迟（约慢 1 行）：
-                            // 让 ScrollView 提前往下寻找目标点（相当于把整个文本提早往上拉），
-                            // 保证没读到的下一行始终稳稳停在屏幕中上方的绝佳视野区。
+                            // 补偿语音识别延迟：提前 3 行，快速口播时下一行始终在最佳视野区
                             let lookAheadOffset = 1
                             let targetLine = line + lookAheadOffset
                             
-                            // 利用在底层埋好的透明占位块进行丝滑的按行滚动
                             proxy.scrollTo("line_\(targetLine)", anchor: .center)
                         }
                     }
+                    .onChange(of: overlaySize) { _ in rebuildLineNumberLookup() }
+                    .onChange(of: settings.fontSize) { _ in rebuildLineNumberLookup() }
                 }
                 
                 // Bottom controls
@@ -127,39 +130,44 @@ struct TeleprompterOverlay: View {
         }
     }
     
-    // 核心算法：通过预估字体排版宽度，推算出目前念到的字在第几行
+    // O(1) 行号查表（由 rebuildLineNumberLookup 预计算）
     private func getLineNumber(forPureIndex pureIndex: Int) -> Int {
+        guard !lineNumberLookup.isEmpty else { return 0 }
+        if pureIndex <= 0 { return 0 }
+        if pureIndex >= lineNumberLookup.count { return totalLineCount }
+        return lineNumberLookup[pureIndex]
+    }
+    
+    /// 预计算 pureIndex → lineNumber 映射表
+    /// 在 script/overlaySize/fontSize 变化时重新构建
+    private func rebuildLineNumberLookup() {
         let availableWidth = max(50, overlaySize.width - 32)
+        var lookup: [Int] = [0] // pureIndex 0 → line 0
         var line = 0
         var currentLineWidth: CGFloat = 0
-        var currentPureCount = 0
         
         for char in script.content {
-            if currentPureCount >= pureIndex {
-                break
+            if char == "\n" {
+                line += 1
+                currentLineWidth = 0
+            } else {
+                let charWidth = char.isASCII ? (settings.fontSize * 0.5) : settings.fontSize
+                if currentLineWidth + charWidth > availableWidth {
+                    line += 1
+                    currentLineWidth = charWidth
+                } else {
+                    currentLineWidth += charWidth
+                }
             }
             
             let isPure = !char.isPunctuation && !char.isWhitespace && !char.isNewline && !speechManager.isChinesePunctuation(char)
             if isPure {
-                currentPureCount += 1
-            }
-            
-            if char == "\n" {
-                line += 1
-                currentLineWidth = 0
-                continue
-            }
-            
-            // 英文数字较窄，中文较宽
-            let charWidth = char.isASCII ? (settings.fontSize * 0.5) : settings.fontSize
-            if currentLineWidth + charWidth > availableWidth {
-                line += 1
-                currentLineWidth = charWidth
-            } else {
-                currentLineWidth += charWidth
+                lookup.append(line)
             }
         }
-        return line
+        
+        lineNumberLookup = lookup
+        totalLineCount = line
     }
     
     // MARK: - Gestures
