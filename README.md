@@ -118,3 +118,4 @@ PromptCam/
 
 - 👉 [平滑按行滚动与语音识别修复记录](docs/Teleprompter_Scrolling_And_Recognition_Fixes.md)
 - 👉 [全链路延迟分析与速度优化方案](docs/Speed_Optimization_Full_Pipeline.md)
+- 👉 [语音识别重启机制修复记录](docs/Speech_Recognition_Restart_Fix.md)

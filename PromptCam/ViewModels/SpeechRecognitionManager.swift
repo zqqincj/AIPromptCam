@@ -37,6 +37,15 @@ class SpeechRecognitionManager: ObservableObject {
     /// 预计算映射：originalIndex → 该位置处（含）已出现的纯文字数量，用于 O(1) isCharacterRead
     private var pureCountAtIndex: [Int] = []
     
+    /// 任务代次：每次创建新 task 递增，用于忽略已取消 task 的回调
+    private var taskGeneration: Int = 0
+    /// 看门狗：上次收到识别结果的时间
+    private var lastResultTime: Date = Date()
+    /// 看门狗定时器
+    private var watchdogTimer: Timer?
+    /// 连续重启计数（防止重启风暴）
+    private var consecutiveRestarts: Int = 0
+    
     // MARK: - Initialization
     
     init() {
@@ -102,6 +111,39 @@ class SpeechRecognitionManager: ObservableObject {
         stopListening()
         
         shouldBeListening = true
+        consecutiveRestarts = 0
+        
+        startRecognitionTask(with: recognizer)
+        startWatchdog()
+        print("[SpeechManager] Started listening")
+    }
+    
+    func stopListening() {
+        shouldBeListening = false
+        watchdogTimer?.invalidate()
+        watchdogTimer = nil
+        consecutiveRestarts = 0
+        taskGeneration += 1  // 让所有待处理的回调失效
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
+        isListening = false
+    }
+    
+    /// 接收来自摄像头的音频数据（由 CameraManager 调用）
+    nonisolated func appendAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
+        // Convert CMSampleBuffer to PCMBuffer and append to recognition request
+        guard let request = recognitionRequest else { return }
+        request.appendAudioSampleBuffer(sampleBuffer)
+    }
+    
+    // MARK: - Internal Recognition Task
+    
+    /// 创建 request + task 并开始识别
+    private func startRecognitionTask(with recognizer: SFSpeechRecognizer) {
+        taskGeneration += 1
+        let currentGen = taskGeneration
         
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -122,9 +164,14 @@ class SpeechRecognitionManager: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 
+                // 🔑 忽略已取消 task 的回调（防止旧 task cancel 触发多余重启）
+                guard currentGen == self.taskGeneration else { return }
+                
                 if let text = text {
                     self.recognizedText = text
                     self.matchTextToScript(recognizedFullText: text)
+                    self.lastResultTime = Date()
+                    self.consecutiveRestarts = 0
                 }
                 
                 if hasError || isFinal {
@@ -136,43 +183,60 @@ class SpeechRecognitionManager: ObservableObject {
         }
         
         isListening = true
-        print("[SpeechManager] Started listening")
-    }
-    
-    func stopListening() {
-        shouldBeListening = false
-        recognitionTask?.cancel()
-        recognitionTask = nil
-        recognitionRequest?.endAudio()
-        recognitionRequest = nil
-        isListening = false
-    }
-    
-    /// 接收来自摄像头的音频数据（由 CameraManager 调用）
-    nonisolated func appendAudioSampleBuffer(_ sampleBuffer: CMSampleBuffer) {
-        // Convert CMSampleBuffer to PCMBuffer and append to recognition request
-        guard let request = recognitionRequest else { return }
-        request.appendAudioSampleBuffer(sampleBuffer)
+        lastResultTime = Date()
     }
     
     // MARK: - Restart
     
     private func restartRecognition() {
         guard shouldBeListening else { return }
+        guard let recognizer = speechRecognizer, recognizer.isAvailable else { return }
+        
+        consecutiveRestarts += 1
+        
+        // 防止重启风暴：连续重启超过 5 次，延迟 500ms 再试
+        if consecutiveRestarts > 5 {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self = self, self.shouldBeListening else { return }
+                self.consecutiveRestarts = 0
+                self.restartRecognition()
+            }
+            return
+        }
+        
         let savedIndex = currentMatchIndex
         
-        // 这里只是内部重启，不是用户主动停止，所以要手动还原 shouldBeListening
-        stopListening()
-        shouldBeListening = true
+        // 清理旧 task（其回调会被 taskGeneration 检查忽略，不会触发多余重启）
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        recognitionRequest?.endAudio()
+        recognitionRequest = nil
         
+        // 恢复匹配状态
         currentMatchIndex = savedIndex
         lastRecognizedLength = 0
         
-        Task { @MainActor [weak self] in
-            guard let self = self else { return }
-            try? await Task.sleep(nanoseconds: 100_000_000) // 缩短重启空窗期
-            if self.shouldBeListening {
-                self.startListening()
+        // 立即创建新 task（无延迟！旧代码这里有 100ms sleep 导致音频丢失）
+        startRecognitionTask(with: recognizer)
+        
+        print("[SpeechManager] Restart #\(consecutiveRestarts), matchIndex=\(savedIndex)")
+    }
+    
+    // MARK: - Watchdog
+    
+    /// 看门狗：兜底极端情况（识别引擎静默挂掉既不报错也不报结束）
+    private func startWatchdog() {
+        watchdogTimer?.invalidate()
+        watchdogTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self = self, self.isListening, self.shouldBeListening else { return }
+                
+                let silenceDuration = Date().timeIntervalSince(self.lastResultTime)
+                if silenceDuration > 3.0 {
+                    print("[SpeechManager] Watchdog: \(String(format: "%.1f", silenceDuration))s silence, forcing restart")
+                    self.restartRecognition()
+                }
             }
         }
     }
