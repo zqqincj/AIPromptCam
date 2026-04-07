@@ -104,6 +104,9 @@ class CameraManager: NSObject, ObservableObject, @unchecked Sendable {
                 if connection.isVideoStabilizationSupported {
                     connection.preferredVideoStabilizationMode = .auto
                 }
+                if connection.isVideoMirroringSupported {
+                    connection.isVideoMirrored = (cameraPosition == .front)
+                }
             }
         }
         
