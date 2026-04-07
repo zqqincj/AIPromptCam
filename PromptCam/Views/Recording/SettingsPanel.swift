@@ -96,6 +96,18 @@ struct SettingsPanel: View {
                         }
                     }
                     
+                    // 背景透明度
+                    settingRow(title: "背景透明度") {
+                        HStack(spacing: 12) {
+                            Slider(value: $settings.bgOpacity, in: 0.0...1.0, step: 0.05)
+                                .accentColor(.brandBlue)
+                            Text("\(Int(settings.bgOpacity * 100))%")
+                                .font(.system(size: 13))
+                                .foregroundColor(.textSecondary)
+                                .frame(width: 50, alignment: .trailing)
+                        }
+                    }
+                    
                     // 文字方向
                     settingRow(title: "文字方向") {
                         HStack(spacing: 12) {

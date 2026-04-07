@@ -48,8 +48,8 @@ struct BgColorOption: Identifiable, Hashable {
     let name: String
     
     static let allOptions: [BgColorOption] = [
-        BgColorOption(color: Color.black.opacity(0.6), name: "深色"),
-        BgColorOption(color: Color.white.opacity(0.6), name: "浅色"),
+        BgColorOption(color: .black, name: "深色"),
+        BgColorOption(color: .white, name: "浅色"),
     ]
     
     func hash(into hasher: inout Hasher) {
@@ -69,6 +69,7 @@ class AppSettings: ObservableObject {
     @AppStorage("bgColorIndex") var bgColorIndex: Int = 0
     @AppStorage("textDirection") var textDirection: TextDirection = .vertical
     @AppStorage("countdownDuration") var countdownDuration: Double = 3
+    @AppStorage("bgOpacity") var bgOpacity: Double = 0.4
     @AppStorage("loopScript") var loopScript: Bool = false
     @AppStorage("showReadingLine") var showReadingLine: Bool = false
     
@@ -77,7 +78,8 @@ class AppSettings: ObservableObject {
     }
     
     var bgColor: Color {
-        BgColorOption.allOptions[safe: bgColorIndex]?.color ?? Color.black.opacity(0.6)
+        let base = BgColorOption.allOptions[safe: bgColorIndex]?.color ?? .black
+        return base.opacity(bgOpacity)
     }
 }
 
