@@ -1,55 +1,67 @@
-# 提词器自动滚动与语音识别修复记录
+# Teleprompter Auto-Scrolling & Speech Recognition Fix Log
 
-本文档梳理了 PromptCam 在实现“AI语音跟随提词（按行平滑滚动）”时遇到的系列技术难点及最终解决方案的思路过程。
+**English** | [中文](Teleprompter_Scrolling_And_Recognition_Fixes_CN.md) | [日本語](Teleprompter_Scrolling_And_Recognition_Fixes_JP.md)
 
-## 1. 自动滚动丢失与渲染重构 (ZStack 隐形锚点)
+This document covers the series of technical challenges encountered during PromptCam's implementation of "AI voice-following teleprompter (line-by-line smooth scrolling)" and the final solutions.
 
-### 问题表现
-初期为了追求极致的渲染性能以及富文本（高亮匹配）展示，我们采用了原生单一的 `Text(AttributedString)`，但这让文本变成了一个原子组件。苹果原生的 `ScrollViewReader` (通过 `.scrollTo(id)`) 丧失了行级/字符级的视图 ID，导致完全无法自动滚动。
+## 1. Auto-Scroll Loss & Rendering Refactor (ZStack Invisible Anchoring)
 
-### 第一次尝试：强行按标点分段 (失败)
-我们曾尝试通过分析中文字符，将原本的整块长文利用标点符号或强制长度（例如15个字）打碎为数组，交由 `VStack` 的 `ForEach` 进行独立渲染。
-- **缺点**：这种破坏性字符串切分使得原本纯天然的 `AttributedString` 文本流断裂，出现了大量的多余空格、不可预知的折行，并且导致在某些复杂组合下字词重复和遗漏，严重降低了提词器的可读性。
+### Problem
 
-### 最终解决方案：动态隐形基线锚点 (Dynamic Invisible Baseline Anchoring)
-思路转向了**不破坏原文本**。
-- 我们恢复了最原始、最纯净的整体 `Text(AttributedString)` 渲染排版，保证不发生任何强制的二次布局。
-- 在 `Text` 的底层背景中，利用 `ZStack` 埋入了一列透明的占位块 (`Color.clear`)。
-- 编写了一个基于字符宽估算的算法 (`getLineNumber`)，它能根据当前提词框的宽度（适应任何窗口缩放大小）和字号，精确推算出语音识别匹配到的字符**实际处在屏幕的第几行**。
-- 通过让 `ScrollView` 在底层滚动且去寻找对应行高度的透明锚点（如 `line_12`），我们实现了完美的视觉同步和顺滑按行滚动，彻底做到了逻辑定位与视觉渲染的高效解耦。
+In the early stages, to achieve optimal rendering performance and rich text (highlight matching) display, we adopted a native monolithic `Text(AttributedString)`. However, this turned the text into an atomic component. Apple's native `ScrollViewReader` (via `.scrollTo(id)`) lost all line-level and character-level view IDs, making automatic scrolling completely impossible.
 
-## 2. 语音识别的“软/硬延时”与视图补偿 (Look-ahead Offset)
+### First Attempt: Force-splitting by Punctuation (Failed)
 
-### 问题表现
-即便已经做到了平滑地“读到哪一行就滚到哪一行”，由于实际语音转录需要经过系统音频缓冲和苹果识别引擎的处理时间（约带来 `0.5 ~ 1` 秒延迟），用户读的过程总是觉得：屏幕高亮慢了半拍，眼睛追着看的时候，下一行刚好跑到了屏幕中下方的别扭位置。
+We tried analyzing Chinese characters and breaking the long text block into arrays using punctuation marks or forced lengths (e.g., 15 characters), rendered via `VStack`'s `ForEach`.
+- **Drawback**: This destructive string splitting broke the natural `AttributedString` text flow, introducing excessive extra spaces, unpredictable line breaks, and causing character duplication and omission in certain complex combinations — severely degrading teleprompter readability.
 
-### 解决方案
-为了抵消这种天然的物理滞后感，我们在触发滚动时加入了一道 **“提前量补偿 (LookAhead Offset)”**。
-- 当算法计算出当前高亮游标落在第 `X` 行时，我们强制 `proxy.scrollTo` 瞄准第 `X + 1` 行。
-- 这种“向下越线错位预判”的本质，就是把整个画布提早往上拉高了一行，将用户眼睛正在搜寻的那行“尚未识别但正在念”的字符，精准地送进了屏幕中上方的平视焦点区，彻底使得提词过程实现了“人车合一”。
+### Final Solution: Dynamic Invisible Baseline Anchoring
 
-## 3. 语音识别在特定长句中永久卡死 (Sliding Window Deadlock)
+The approach shifted to **not breaking the original text**.
+- We restored the most primitive, purest monolithic `Text(AttributedString)` rendering layout, ensuring no forced secondary layout operations.
+- In the `Text`'s underlying background, we embedded a column of transparent placeholder blocks (`Color.clear`) using `ZStack`.
+- We wrote a character-width estimation algorithm (`getLineNumber`) that accurately calculates which physical screen line the speech-recognition-matched character is on, based on the current teleprompter frame width (adapting to any window resize) and font size.
+- By having the `ScrollView` scroll at the underlying layer to find the transparent anchor at the corresponding line height (e.g., `line_12`), we achieved perfect visual synchronization and smooth line-by-line scrolling — a clean decoupling of logical positioning and visual rendering.
 
-### 问题表现
-当用户连贯读取类似于 `传统的那些验证手段呢？人脸识别？活体检测？声纹验证？全部伪造` 等长句复杂词组时，游标常常在 `检测` 等字眼处彻底停住卡死。后续再怎么大声阅读“全部伪造”等词汇也无济于事，只能原地多读几遍才能碰巧过去。
+## 2. Speech Recognition "Soft/Hard Latency" & View Compensation (Look-ahead Offset)
 
-### 根源分析
-中文口语极易连读，苹果引擎非常容易把类似于“声纹验证（4个字）”短暂听错为“新闻验证”或者干脆漏掉。
-在 `SpeechRecognitionManager` 中，我们一直使用着所谓“滑动容错窗口”（`lookAhead`）来应对引擎错认。但它的搜寻雷达**太窄了**：
+### Problem
+
+Even after achieving smooth "scroll to the line being read," due to the system audio buffer processing time and Apple's recognition engine latency (~0.5–1 second delay), users always felt: the screen highlight lagged by half a beat, and when their eyes tracked along, the next line landed at an awkward position in the lower-center of the screen.
+
+### Solution
+
+To offset this natural physical lag, we added a **"Look-ahead Offset"** when triggering scrolling.
+- When the algorithm calculates that the current highlight cursor is on line `X`, we force `proxy.scrollTo` to target line `X + 1`.
+- The essence of this "cross-line forward prediction" is to pull the entire canvas up by one line ahead of time, precisely delivering the line the user's eyes are searching for — "not yet recognized but currently being spoken" — into the upper-center focal zone of the screen, achieving a seamless "rider and horse as one" prompting experience.
+
+## 3. Speech Recognition Permanent Freeze on Specific Long Sentences (Sliding Window Deadlock)
+
+### Problem
+
+When users continuously read complex long phrases like "What about those traditional verification methods? Facial recognition? Liveness detection? Voiceprint verification? All forged", the cursor would often freeze completely at words like "detection". No matter how loudly the user continued reading subsequent words like "all forged", nothing would budge — the user could only desperately re-read the stuck section multiple times to get lucky and break through.
+
+### Root Cause
+
+Chinese speech tends to blend when spoken continuously, and Apple's engine frequently mishears short phrases like "voiceprint verification" (4 characters) as "news verification" or simply drops them entirely.
+In `SpeechRecognitionManager`, we had been using a "sliding tolerance window" (`lookAhead`) to handle engine misrecognition. But its search radar was **too narrow**:
 `let lookAhead = min(matchIndex + 3, scriptCharacters.count)`
-它只允许算法往前方寻找最多 **2 个字符**。
-如果在游标所在位置（测）的后面，引擎一口气念岔了“声纹验证”这个4字长词中的前2个字，等到紧随其后的“全部伪造（其中：全）”被正确识别出来时，“全”字距离卡死的“测”字的物理距离已经多达 **5 个字符**（远远超出了 `+3` 雷达的极限距离）。于是这个宝贵的正确定位被彻底拒收忽略了。在忽略之后，雷达更是无法往前推进一步，游标自此永久进入死锁脱轨状态。
+It only allowed the algorithm to search forward a maximum of **2 characters**.
+If after the cursor position ("detection"), the engine fumbled the first 2 characters of the 4-character phrase "voiceprint verification", by the time the immediately following "all forged" (specifically: "all") was correctly recognized, the character "all" was already **5 characters** away from the stuck "detection" — far beyond the `+3` radar's limit. That precious correct match was permanently rejected and ignored. After being ignored, the radar could no longer advance a single step, and the cursor permanently entered a deadlock/derailment state.
 
-### 解决方案
-通过分析长句连贯度，我们大幅度放宽了滑动容错窗口的雷达范围：
+### Solution
+
+Through analysis of long sentence fluency, we significantly expanded the sliding tolerance window's radar range:
 `let lookAhead = min(matchIndex + 8, scriptCharacters.count)`
-将容错搜寻界限放宽至 **7 个字符**（大致等同于口语里的半句话甚至一整个长成语跨度）。一旦遇到因为语速太快或者环境音导致大段词组被引擎毁损、跳字的时候，只要用户接着流利往下读正确的关键字，游标会瞬间像磁铁一样越过之前所有的噪音废话，精准吸附回正确轨道上，杜绝了由于短暂错听诱发的永久死卡现象。
+Expanding the tolerance search boundary to **7 characters** (roughly equivalent to half a spoken sentence or even an entire long idiom span). When large word clusters get corrupted or characters get skipped by the engine due to high speaking speed or ambient noise, as long as the user continues reading the correct key characters fluently, the cursor snaps back onto the correct track like a magnet, leaping over all previous noise and gibberish — eliminating the permanent freeze caused by brief misrecognition.
 
-## 4. 语音识别静音暂停导致的断联掉线
+## 4. Speech Recognition Silent Pause Causing Disconnect
 
-### 问题表现
-以前的版本中，因为苹果原生 API 对于长时识别的严格静音限制，如果用户停顿哪怕短短3秒钟思考，除了高亮定格，甚至整个识别还会直接内部崩溃中止，后续连读也不再处理。
+### Problem
 
-### 解决方案
-- 对引擎追加并修缮了极其健壮的 `restartRecognition` 机制并加入了状态锁 `shouldBeListening`，防止各种由于主线程点击录制和延时重启产生的异步死锁争夺（Ghost Instances）。
-- 解除了原先设置过于严格的本地纯端侧调用规则（取消 `requiresOnDeviceRecognition = true`），开放并允许 iOS 底层智能混用云端引擎进行中文处理，极大提升了抗静默时长和恢复稳定性。
+In previous versions, due to Apple's strict silence timeout limitations for long-duration recognition on the native API, if the user paused for even 3 seconds to think, not only would the highlight freeze, but the entire recognition engine would silently crash internally and stop — subsequent continuous reading would no longer be processed.
+
+### Solution
+
+- Added and hardened an extremely robust `restartRecognition` mechanism with a state lock `shouldBeListening` to the engine, preventing various async deadlock race conditions (Ghost Instances) caused by main-thread recording button clicks and delayed restart timing.
+- Relaxed the previously overly strict local on-device-only call rules (removed `requiresOnDeviceRecognition = true`), allowing and enabling iOS's underlying intelligent cloud/on-device hybrid engine for Chinese processing — dramatically improving silence duration tolerance and recovery stability.

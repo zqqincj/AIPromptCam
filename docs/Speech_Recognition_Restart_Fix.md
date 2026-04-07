@@ -1,45 +1,47 @@
-# 语音识别重启机制修复记录
+# Speech Recognition Restart Mechanism Fix Log
 
-## 问题现象
+**English** | [中文](Speech_Recognition_Restart_Fix_CN.md) | [日本語](Speech_Recognition_Restart_Fix_JP.md)
 
-用户口播过程中，提词器读着读着就停止高亮和滚动，时间不固定（约 20-40 秒）。
+## Problem Symptom
 
-## 根因分析
+During user speech, the teleprompter would randomly stop highlighting and scrolling at unpredictable intervals (~20–40 seconds).
 
-### Apple Speech API 端侧识别超时
+## Root Cause Analysis
 
-`SFSpeechRecognizer` 的端侧识别（`requiresOnDeviceRecognition = true`）有一个不固定的超时限制（实测 15-40 秒），超时后触发 `isFinal = true` 或报错，识别任务自动结束。
+### Apple Speech API On-device Recognition Timeout
 
-### 旧重启机制的缺陷
+`SFSpeechRecognizer`'s on-device recognition (`requiresOnDeviceRecognition = true`) has a variable timeout limit (observed: 15–40 seconds). After timeout, it triggers `isFinal = true` or throws an error, and the recognition task automatically terminates.
 
-旧代码在 `restartRecognition()` 中：
+### Flaws in the Old Restart Mechanism
+
+The old code in `restartRecognition()`:
 
 ```swift
-// ❌ 旧代码
-stopListening()           // 销毁 recognitionRequest → 设为 nil
+// ❌ Old code
+stopListening()           // Destroys recognitionRequest → sets to nil
 shouldBeListening = true
 Task {
-    try? await Task.sleep(nanoseconds: 100_000_000) // 100ms 延迟
-    self.startListening()  // 才创建新 request
+    try? await Task.sleep(nanoseconds: 100_000_000) // 100ms delay
+    self.startListening()  // Only then creates new request
 }
 ```
 
-**问题 1：音频丢失**
-- `stopListening()` 将 `recognitionRequest` 设为 `nil`
-- 但 `CameraManager` 的音频回调从未停止，持续调用 `appendAudioSampleBuffer()`
-- `guard let request = recognitionRequest else { return }` — request 为 nil，音频帧被静默丢弃
-- 100ms 延迟期间所有音频数据丢失
+**Issue 1: Audio Loss**
+- `stopListening()` sets `recognitionRequest` to `nil`
+- But `CameraManager`'s audio callback never stops, continuously calling `appendAudioSampleBuffer()`
+- `guard let request = recognitionRequest else { return }` — request is nil, audio frames are silently discarded
+- All audio data during the 100ms delay is lost
 
-**问题 2：旧 task cancel 回调触发多余重启**
-- 调用 `recognitionTask?.cancel()` 后，Apple 框架会异步回调一次 error
-- 该回调中 `hasError == true`，又触发 `restartRecognition()`
-- 刚创建的新 task 被立即取消 → 死循环，完全无识别结果
+**Issue 2: Old Task Cancel Callback Triggers Redundant Restarts**
+- After calling `recognitionTask?.cancel()`, the Apple framework asynchronously fires one error callback
+- In that callback, `hasError == true`, which triggers another `restartRecognition()`
+- The newly created task gets immediately cancelled → infinite loop, zero recognition results
 
-## 修复方案
+## Fix Implementation
 
-### 1. 代次计数器（taskGeneration）
+### 1. Generation Counter (taskGeneration)
 
-每次创建新 recognition task 时递增 `taskGeneration`，回调中检查代次是否匹配。旧 task 的 cancel 回调因代次不匹配被安全忽略，不会触发多余重启。
+Increment `taskGeneration` each time a new recognition task is created. Callbacks check whether their generation matches. Old task cancel callbacks are safely ignored due to generation mismatch, preventing redundant restarts.
 
 ```swift
 private var taskGeneration: Int = 0
@@ -50,34 +52,34 @@ private func startRecognitionTask(with recognizer: SFSpeechRecognizer) {
     
     recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
         Task { @MainActor in
-            // 🔑 忽略已取消 task 的回调
+            // 🔑 Ignore callbacks from cancelled tasks
             guard currentGen == self.taskGeneration else { return }
-            // ... 处理结果 ...
+            // ... handle results ...
         }
     }
 }
 ```
 
-### 2. 同步重启无延迟
+### 2. Synchronous Restart Without Delay
 
-去掉旧代码的 `Task.sleep(100ms)`，cancel 旧 task 后立即创建新的 request 和 task，将音频丢失窗口从 100ms+ 缩短到微秒级。
+Removed the old `Task.sleep(100ms)`. After cancelling the old task, immediately create a new request and task, reducing the audio loss window from 100ms+ to microsecond-level.
 
-### 3. 看门狗定时器（Watchdog）
+### 3. Watchdog Timer
 
-每 1 秒检查一次，如果超过 3 秒没有收到识别结果，自动强制重启。兜底处理识别引擎静默挂掉（既不报错也不报结束）的极端情况。
+Checks every 1 second; if no recognition result is received for more than 3 seconds, forces an automatic restart. Acts as a safety net for the edge case where the recognition engine silently hangs (neither reporting an error nor signaling completion).
 
-### 4. 重启风暴保护
+### 4. Restart Storm Protection
 
-连续重启超过 5 次时，延迟 500ms 再试，防止 error → restart → error 的死循环。
+When consecutive restarts exceed 5 times, adds a 500ms delay before the next retry, preventing the error → restart → error infinite loop.
 
-## 修改文件
+## Modified Files
 
-| 文件 | 改动 |
-|------|------|
-| `SpeechRecognitionManager.swift` | 重写重启机制，新增 taskGeneration / watchdog / storm protection |
+| File | Changes |
+|------|---------|
+| `SpeechRecognitionManager.swift` | Rewrote restart mechanism, added taskGeneration / watchdog / storm protection |
 
-## 性能影响
+## Performance Impact
 
-- 看门狗：1 秒间隔的轻量 Timer + 一次时间差比较，开销可忽略
-- 重启：无 `sleep` 延迟，同步完成
-- 所有逻辑在 `@MainActor` 上，无额外线程开销
+- Watchdog: Lightweight Timer at 1-second intervals + single timestamp comparison, negligible overhead
+- Restart: No `sleep` delay, completes synchronously
+- All logic runs on `@MainActor`, no additional thread overhead
