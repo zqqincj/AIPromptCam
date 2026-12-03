@@ -7,6 +7,18 @@ struct TeleprompterOverlay: View {
     @ObservedObject var speechManager: SpeechRecognitionManager
     @EnvironmentObject var settings: AppSettings
     
+    // MARK: - 可调参数
+    
+    /// 已读部分保留的行数（窗口顶部只显示这么多行已读内容）
+    private let keepReadLines = 2
+    /// 已读文字颜色（灰色）
+    private let readColor = Color(white: 0.6)
+    /// 行高估算系数：UIFont lineHeight 一般约 fontSize 的 1.2 倍。
+    /// 如果实测发现已读行数漂移，可以微调这个值（中文字体可尝试 1.3 ~ 1.4）
+    private let lineHeightFactor: Double = 1.2
+    /// 行间距，需与 WrappingHStack 里的 .lineSpacing 保持一致
+    private let lineSpacing: Double = 8
+    
     // Overlay position & size
     @State private var overlayOffset: CGSize = .zero
     @State private var overlaySize: CGSize = CGSize(width: UIScreen.main.bounds.width - 40, height: 400)
@@ -17,9 +29,6 @@ struct TeleprompterOverlay: View {
     @State private var dragStartOffset: CGSize = .zero
     // For resize gesture
     @State private var resizeStartSize: CGSize = .zero
-    
-    // Scroll state
-    @State private var scrollProxy: ScrollViewProxy?
     
     // Precomputed line number lookup (pureIndex → lineNumber)
     @State private var lineNumberLookup: [Int] = []
@@ -37,25 +46,31 @@ struct TeleprompterOverlay: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
                         scriptTextView
-                            .padding(16)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 16)
                     }
+                    // 顶部留白放在 ScrollView 外面：
+                    // 这样 anchor: .top 滚动后，最上面一行不会被窗口边缘裁掉
+                    .padding(.top, 12)
                     .onAppear {
-                        scrollProxy = proxy
                         rebuildLineNumberLookup()
+                        scrollToReadPosition(using: proxy, animated: false)
                     }
-                    .onChange(of: speechManager.currentMatchIndex) { newIndex in
-                        withAnimation(.easeOut(duration: 0.15)) {
-                            let line = getLineNumber(forPureIndex: newIndex)
-                            
-                            // 补偿语音识别延迟：提前 3 行，快速口播时下一行始终在最佳视野区
-                            let lookAheadOffset = 0
-                            let targetLine = line + lookAheadOffset
-                            
-                            proxy.scrollTo("line_\(targetLine)", anchor: .center)
+                    .onChange(of: speechManager.currentMatchIndex) { _ in
+                        scrollToReadPosition(using: proxy, animated: true)
+                    }
+                    .onChange(of: overlaySize) { _ in
+                        rebuildLineNumberLookup()
+                        DispatchQueue.main.async {
+                            scrollToReadPosition(using: proxy, animated: false)
                         }
                     }
-                    .onChange(of: overlaySize) { _ in rebuildLineNumberLookup() }
-                    .onChange(of: settings.fontSize) { _ in rebuildLineNumberLookup() }
+                    .onChange(of: settings.fontSize) { _ in
+                        rebuildLineNumberLookup()
+                        DispatchQueue.main.async {
+                            scrollToReadPosition(using: proxy, animated: false)
+                        }
+                    }
                 }
                 
                 // Bottom controls
@@ -107,6 +122,24 @@ struct TeleprompterOverlay: View {
         }
     }
     
+    // MARK: - Scrolling
+    
+    /// 滚动到当前朗读位置：
+    /// 让「当前行 - keepReadLines」对齐窗口顶部，
+    /// 这样窗口里只保留 keepReadLines 行已读内容，其余全部是未读。
+    private func scrollToReadPosition(using proxy: ScrollViewProxy, animated: Bool) {
+        let line = getLineNumber(forPureIndex: speechManager.currentMatchIndex)
+        let topLine = max(0, line - keepReadLines)
+        
+        if animated {
+            withAnimation(.easeOut(duration: 0.15)) {
+                proxy.scrollTo("line_\(topLine)", anchor: .top)
+            }
+        } else {
+            proxy.scrollTo("line_\(topLine)", anchor: .top)
+        }
+    }
+    
     // MARK: - Script Text View with Character-level Highlighting
     
     private var scriptTextView: some View {
@@ -118,15 +151,22 @@ struct TeleprompterOverlay: View {
             VStack(spacing: 0) {
                 ForEach(0..<totalLines, id: \.self) { line in
                     Color.clear
-                        // UIFont lineHeight 一般是 fontSize 的 1.2 倍，加上 lineSpacing=8
-                        .frame(width: 10, height: settings.fontSize * 1.2 + 8)
+                        .frame(width: 10, height: settings.fontSize * lineHeightFactor + lineSpacing)
                         .id("line_\(line)")
                 }
             }
             
-            // 表层：原封不动的完美换行文字
+            // 表层：文字（已读灰色，未读使用设置里的文字颜色）
             let chars = Array(script.content)
-            WrappingHStack(chars: chars, fontSize: settings.fontSize, textColor: settings.textColor, speechManager: speechManager, scriptText: script.content)
+            WrappingHStack(
+                chars: chars,
+                fontSize: settings.fontSize,
+                textColor: settings.textColor,
+                readColor: readColor,
+                lineSpacing: lineSpacing,
+                speechManager: speechManager,
+                scriptText: script.content
+            )
         }
     }
     
@@ -213,6 +253,9 @@ struct WrappingHStack: View {
     let chars: [Character]
     let fontSize: Double
     let textColor: Color
+    /// 已读文字颜色
+    let readColor: Color
+    let lineSpacing: Double
     @ObservedObject var speechManager: SpeechRecognitionManager
     let scriptText: String
     
@@ -220,7 +263,7 @@ struct WrappingHStack: View {
         // Use Text with AttributedString for efficient rendering
         Text(attributedContent)
             .font(.system(size: fontSize, weight: .medium))
-            .lineSpacing(8)
+            .lineSpacing(lineSpacing)
             .fixedSize(horizontal: false, vertical: true)
     }
     
@@ -231,7 +274,7 @@ struct WrappingHStack: View {
             var charStr = AttributedString(String(char))
             
             if speechManager.isCharacterRead(at: index) {
-                charStr.foregroundColor = Color.highlightGreen
+                charStr.foregroundColor = readColor
             } else {
                 charStr.foregroundColor = textColor
             }
