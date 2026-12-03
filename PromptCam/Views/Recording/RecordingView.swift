@@ -27,7 +27,9 @@ struct RecordingView: View {
                 speechManager: viewModel.speechManager,
                 currentScript: $script
             )
-            .environmentObject(settings)
+                .environmentObject(settings)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, 60)
             
             // Layer 3: UI Controls
             VStack(spacing: 0) {
