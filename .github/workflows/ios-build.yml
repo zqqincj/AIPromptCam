@@ -19,13 +19,13 @@ jobs:
         run: xcodebuild -version
 
       - name: List project targets
-        run: xcodebuild -list -project Teleprompter_iOS.xcodeproj
+        run: xcodebuild -list -project PromptCam.xcodeproj
 
       - name: Build iOS app
         run: |
           xcodebuild \
-            -project Teleprompter_iOS.xcodeproj \
-            -scheme Teleprompter_iOS \
+            -project PromptCam.xcodeproj \
+            -scheme PromptCam \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -36,11 +36,11 @@ jobs:
       - name: Package app
         run: |
           cd build/Build/Products/Release-iphoneos
-          zip -r "$GITHUB_WORKSPACE/Teleprompter_iOS-unsigned.zip" Teleprompter_iOS.app
+          zip -r "$GITHUB_WORKSPACE/PromptCam-unsigned.zip" PromptCam.app
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Teleprompter_iOS-unsigned
-          path: Teleprompter_iOS-unsigned.zip
+          name: PromptCam-unsigned
+          path: PromptCam-unsigned.zip
           retention-days: 7
